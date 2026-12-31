@@ -2,6 +2,13 @@
 
 Full-stack data science and operations console built on the Kaggle Bike Sharing Demand dataset. It combines leakage-free baseline ML modeling, a FAISS-grounded RAG assistant, a FastAPI backend, and a React + Vite + Recharts dashboard.
 
+## Live Deployment
+
+- **Frontend (Vercel):** [https://campuscycle-neon.vercel.app](https://campuscycle-neon.vercel.app)
+- **Backend API (Railway):** [https://campuscycle-production-1c12139e.up.railway.app](https://campuscycle-production-1c12139e.up.railway.app)
+
+Deployed as a split architecture (React/Vite on Vercel, FastAPI + FAISS RAG on Railway) to avoid credit-card-gated hosting during academic submission.
+
 ## Architecture
 
 - **Backend:** FastAPI (`backend/app.py`) serving ML predictions, evaluation metrics, analytics summaries, and RAG answers
@@ -32,4 +39,11 @@ Full-stack data science and operations console built on the Kaggle Bike Sharing 
 ```powershell
 cd C:\campuscycle
 .\.venv\Scripts\Activate.ps1
-uvicorn backend.app:app --reload --port 8000
+uvicorn backend.app:app --reload --port 8000 
+```
+### 2. Start the Frontend (Terminal 2)
+
+```powershell
+cd C:\campuscycle\frontend
+npm install
+npm run dev
