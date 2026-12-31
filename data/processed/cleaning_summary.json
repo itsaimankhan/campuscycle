@@ -1,0 +1,16 @@
+{
+  "source_file": "data/raw/train.csv",
+  "rows": 10886,
+  "date_min": "2011-01-01 00:00:00",
+  "date_max": "2012-12-19 23:00:00",
+  "missing_values": 0,
+  "duplicate_rows": 0,
+  "duplicate_timestamps": 0,
+  "accounting_mismatch_rows": 0,
+  "zero_windspeed_rows": 1313,
+  "zero_humidity_rows": 22,
+  "leakage_columns_for_count": [
+    "casual",
+    "registered"
+  ]
+}
