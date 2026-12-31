@@ -1,0 +1,33 @@
+{
+  "split": "chronological_80_20",
+  "train_rows": 8708,
+  "test_rows": 2178,
+  "excluded_leakage_columns": [
+    "casual",
+    "registered"
+  ],
+  "dropped_collinear_columns": [
+    "atemp"
+  ],
+  "underfitting_note": "Linear Regression improves over Naive Mean (R2 0.2999 vs -0.1558) but underfits non-linear rush-hour and workingday interactions. Lag-1 Reference (R2 0.6286) uses observed test-set history and is not a live forecast.",
+  "metrics": [
+    {
+      "model": "Naive Mean Baseline",
+      "mae": 176.582,
+      "rmse": 233.932,
+      "r2": -0.1558
+    },
+    {
+      "model": "Lag-1 Reference (Test)",
+      "mae": 89.414,
+      "rmse": 132.611,
+      "r2": 0.6286
+    },
+    {
+      "model": "Linear Regression (Baseline ML)",
+      "mae": 139.963,
+      "rmse": 182.067,
+      "r2": 0.2999
+    }
+  ]
+}
