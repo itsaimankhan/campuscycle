@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import Explore from "./Explore";
 import {
   Bar,
   BarChart,
@@ -432,7 +433,7 @@ export default function App() {
           </table>
         </div>
       </section>
-
+<Explore api={API_BASE} />
       {/* Simulator + RAG Assistant */}
       <section
         style={{

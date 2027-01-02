@@ -131,6 +131,68 @@ def analytics_summary() -> dict[str, Any]:
     }
 
 
+@app.get("/analytics/explore")
+def explore(
+    start: str = "",
+    end: str = "",
+    season: int | None = None,
+    weather: int | None = None,
+    workingday: int | None = None,
+    search: str = "",
+    sort_by: str = "datetime",
+    desc: bool = False,
+    page: int = 1,
+) -> dict[str, Any]:
+    df = pd.read_csv(DATA_PATH, parse_dates=["datetime"])
+    day = df["datetime"].dt.strftime("%Y-%m-%d")
+    if start:
+        df = df[day >= start]
+    if end:
+        df = df[day.loc[df.index] <= end]
+    for column, value in (("season", season), ("weather", weather), ("workingday", workingday)):
+        if value is not None:
+            df = df[df[column] == value]
+
+    def means(key, name):
+        out = df.groupby(key)["count"].mean().round(1).reset_index()
+        out.columns = [name, "mean"]
+        return out.to_dict(orient="records")
+
+    kpis = None
+    if len(df):
+        kpis = {
+            "total": int(df["count"].sum()),
+            "average": round(float(df["count"].mean()), 1),
+            "peak_hour": int(df.groupby(df["datetime"].dt.hour)["count"].mean().idxmax()),
+            "from": str(df["datetime"].min().date()),
+            "to": str(df["datetime"].max().date()),
+        }
+
+    heat = df.groupby([df["datetime"].dt.dayofweek.rename("day"), df["datetime"].dt.hour.rename("hour")])["count"]
+
+    table = df[["datetime", "season_name", "weather_name", "workingday", "temp", "humidity", "windspeed", "count"]]
+    table = table.rename(columns={"season_name": "season", "weather_name": "weather"})
+    table = table.assign(datetime=table["datetime"].dt.strftime("%Y-%m-%d %H:%M"))
+    if search:
+        text = table["datetime"] + " " + table["season"] + " " + table["weather"]
+        table = table[text.str.contains(search, case=False, regex=False)]
+    if sort_by in table.columns:
+        table = table.sort_values(sort_by, ascending=not desc, kind="stable")
+    size = 15
+
+    return {
+        "kpis": kpis,
+        "hourly": means(df["datetime"].dt.hour, "hour"),
+        "monthly": means(df["datetime"].dt.month, "month"),
+        "weather": means("weather_name", "label"),
+        "daytype": means(df["workingday"].map({1: "Working", 0: "Weekend/holiday"}), "label"),
+        "heatmap": heat.mean().round(1).reset_index(name="mean").to_dict(orient="records"),
+        "rows": table.iloc[(max(page, 1) - 1) * size : max(page, 1) * size].to_dict(orient="records"),
+        "matched": int(len(table)),
+        "pages": -(-len(table) // size),
+    }
+
+
 @app.post("/predict")
 def predict(req: PredictRequest) -> dict[str, Any]:
     if model_bundle is None:
@@ -143,6 +205,7 @@ def predict(req: PredictRequest) -> dict[str, Any]:
                 "year": dt.year,
                 "month": dt.month,
                 "hour": dt.hour,
+                "hour_type": f"{dt.hour}_{req.workingday}",
                 "day_of_week": dt.day_of_week,
                 "is_weekend": int(dt.day_of_week in (5, 6)),
                 "season": req.season,
@@ -197,4 +260,3 @@ def ask(req: AskRequest) -> dict[str, Any]:
         "excerpts": excerpts,
         "disclaimer": "Grounded in CampusCycle knowledge_base Markdown notes; predictions are estimates.",
     }
-    
