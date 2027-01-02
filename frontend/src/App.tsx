@@ -65,6 +65,8 @@ interface AskResponse {
   metrics?: MetricRow[];
 }
 
+type PeriodFilter = "all" | "night" | "morning" | "midday" | "evening";
+
 const cardStyle = {
   background: "#ffffff",
   border: "1px solid #e2e8f0",
@@ -82,11 +84,22 @@ const labelStyle = {
   color: "#475569",
 };
 
+function getPeriodLabel(hour: number) {
+  if (hour <= 5) return "Night (0–5)";
+  if (hour <= 10) return "Morning Rush (6–10)";
+  if (hour <= 15) return "Midday (11–15)";
+  if (hour <= 20) return "Evening Rush (16–20)";
+  return "Late Evening (21–23)";
+}
+
 export default function App() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [metrics, setMetrics] = useState<MetricsResponse | null>(null);
   const [summary, setSummary] = useState<AnalyticsSummary | null>(null);
   const [error, setError] = useState<string>("");
+
+  // Dashboard filter state
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>("all");
 
   // Predict form state
   const [datetime, setDatetime] = useState("2012-09-15 17:00:00");
@@ -174,6 +187,22 @@ export default function App() {
 
   const allReady = health?.status === "ok" && health?.model_loaded && health?.rag_ready;
 
+  const filteredHourly = (summary?.hourly_profile ?? []).filter((pt) => {
+    if (periodFilter === "night") return pt.hour >= 0 && pt.hour <= 5;
+    if (periodFilter === "morning") return pt.hour >= 6 && pt.hour <= 10;
+    if (periodFilter === "midday") return pt.hour >= 11 && pt.hour <= 15;
+    if (periodFilter === "evening") return pt.hour >= 16 && pt.hour <= 20;
+    return true;
+  });
+
+  const filteredAvg =
+    filteredHourly.length > 0
+      ? (
+          filteredHourly.reduce((acc, cur) => acc + cur.mean_rentals, 0) /
+          filteredHourly.length
+        ).toFixed(2)
+      : "—";
+
   return (
     <div style={{ maxWidth: 1200, margin: "0 auto", padding: "32px 24px 48px" }}>
       {/* Header */}
@@ -219,9 +248,7 @@ export default function App() {
               background: allReady ? "#10b981" : "#94a3b8",
             }}
           />
-          <span>
-            {allReady ? "System Online" : "Connecting..."}
-          </span>
+          <span>{allReady ? "System Online" : "Connecting..."}</span>
         </div>
       </header>
 
@@ -287,6 +314,49 @@ export default function App() {
         </div>
       </section>
 
+      {/* Filter Bar */}
+      <section
+        style={{
+          ...cardStyle,
+          marginTop: 20,
+          padding: "14px 20px",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 12,
+        }}
+      >
+        <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+          <label htmlFor="period-filter" style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>
+            Time Window Filter:
+          </label>
+          <select
+            id="period-filter"
+            value={periodFilter}
+            onChange={(e) => setPeriodFilter(e.target.value as PeriodFilter)}
+            style={{
+              padding: "6px 12px",
+              borderRadius: 8,
+              border: "1px solid #cbd5e1",
+              fontSize: 13,
+              background: "#ffffff",
+              color: "#0f172a",
+            }}
+          >
+            <option value="all">All Hours (0–23)</option>
+            <option value="night">Night (0–5)</option>
+            <option value="morning">Morning Rush (6–10)</option>
+            <option value="midday">Midday (11–15)</option>
+            <option value="evening">Evening Rush (16–20)</option>
+          </select>
+        </div>
+        <div style={{ fontSize: 13, color: "#64748b" }}>
+          Showing <strong style={{ color: "#0f172a" }}>{filteredHourly.length}</strong> hours · Filtered Avg:{" "}
+          <strong style={{ color: "#0f172a" }}>{filteredAvg}</strong> rentals/hr
+        </div>
+      </section>
+
       {/* Charts */}
       <section
         style={{
@@ -302,7 +372,7 @@ export default function App() {
           </h2>
           <div style={{ width: "100%", height: 260 }}>
             <ResponsiveContainer>
-              <LineChart data={summary?.hourly_profile ?? []} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
+              <LineChart data={filteredHourly} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="hour" tick={{ fontSize: 12, fill: "#64748b" }} />
                 <YAxis tick={{ fontSize: 12, fill: "#64748b" }} />
@@ -333,6 +403,33 @@ export default function App() {
               {metrics.underfitting_note}
             </p>
           )}
+        </div>
+      </section>
+
+      {/* Hourly Demand Data Table */}
+      <section style={{ ...cardStyle, marginTop: 20 }}>
+        <h2 style={{ fontSize: 16, fontWeight: 600, margin: "0 0 12px", color: "#0f172a" }}>
+          Hourly Demand Breakdown Table
+        </h2>
+        <div style={{ overflowX: "auto", maxHeight: 260, overflowY: "auto" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "left" }}>
+            <thead>
+              <tr style={{ borderBottom: "2px solid #e2e8f0", color: "#475569" }}>
+                <th style={{ padding: "8px 12px" }}>Hour</th>
+                <th style={{ padding: "8px 12px" }}>Period</th>
+                <th style={{ padding: "8px 12px" }}>Mean Rentals / hr</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredHourly.map((pt) => (
+                <tr key={pt.hour} style={{ borderBottom: "1px solid #f1f5f9", color: "#0f172a" }}>
+                  <td style={{ padding: "8px 12px", fontWeight: 600 }}>{String(pt.hour).padStart(2, "0")}:00</td>
+                  <td style={{ padding: "8px 12px", color: "#64748b" }}>{getPeriodLabel(pt.hour)}</td>
+                  <td style={{ padding: "8px 12px" }}>{pt.mean_rentals.toFixed(2)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
